@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "resolution": "1920x1080",
+  "audio_track": 0,
+  "sources": {
+    "intro": "../intro.mp4",
+    "demo": "../demo_screen.mp4"
+  },
+  "ranges": [
+    {
+      "source": "intro",
+      "start": 1.20,
+      "end": 8.40,
+      "beat": "HOOK",
+      "quote": "今天用 60 秒带你看完 video-forge 的自动化剪辑管线。",
+      "reason": "Cleanest take without initial breath or filler."
+    },
+    {
+      "source": "demo",
+      "start": 0.50,
+      "end": 12.80,
+      "beat": "DEMO",
+      "quote": "从转写、文稿打包、自动调色到字幕烧录全部自动完成。",
+      "reason": "Clear screen recording with steady pacing."
+    }
+  ],
+  "grade": "auto",
+  "subtitle_style": "auto",
+  "subtitle_options": {
+    "font_size": 18
+  },
+  "overlays": [
+    {
+      "file": "animations/slot_1/render.mp4",
+      "start_in_output": 0.5,
+      "duration": 3.5,
+      "x": 0,
+      "y": 0
+    }
+  ],
+  "music": {
+    "file": "../bgm.mp3",
+    "volume_db": -16.0,
+    "ducking": true,
+    "fade_in": 0.8,
+    "fade_out": 1.8,
+    "loop": true
+  },
+  "subtitles": "master.srt"
+}

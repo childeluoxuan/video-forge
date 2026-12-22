@@ -1,0 +1,66 @@
+[build-system]
+requires = ["hatchling>=1.24.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "video-forge"
+version = "0.1.0"
+description = "Cross-platform, multi-language, pluggable-ASR agentic video editing toolkit and skill"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+keywords = ["video-editing", "ai-agent", "ffmpeg", "claude-code", "codex", "asr", "subtitles", "skill"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Multimedia :: Video",
+]
+dependencies = [
+    "numpy>=1.24.0",
+    "pillow>=10.0.0",
+    "requests>=2.31.0",
+]
+
+[project.optional-dependencies]
+local-asr = [
+    "faster-whisper>=1.0.0",
+]
+animations = [
+    "manim>=0.18.0",
+]
+dev = [
+    "pytest>=8.0.0",
+    "ruff>=0.6.0",
+]
+
+[project.scripts]
+video-forge = "video_forge.cli:main"
+vf = "video_forge.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/childeluoxuan/video-forge"
+Repository = "https://github.com/childeluoxuan/video-forge"
+Issues = "https://github.com/childeluoxuan/video-forge/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/video_forge"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]
