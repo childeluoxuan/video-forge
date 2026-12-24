@@ -12,7 +12,8 @@ from video_forge.render import render_edl
 
 
 def test_full_e2e_render_and_eval(sample_media_dir: Path, tmp_path: Path) -> None:
-    edit_dir = tmp_path / "edit"
+    # Exercise both concat and the two levels of FFmpeg filtergraph escaping.
+    edit_dir = tmp_path / "director's [cut], version; 2"
     tr_dir = edit_dir / "transcripts"
     tr_dir.mkdir(parents=True)
 

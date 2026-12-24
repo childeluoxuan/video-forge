@@ -67,8 +67,8 @@ def escape_ffmpeg_filter_path(path: Path | str) -> str:
     or backslashes as escape sequences.
     """
     posix = Path(path).resolve().as_posix()
-    # Escape characters meaningful to ffmpeg's filtergraph parser & single-quoted value
-    escaped = (
+    # First escape the filter option value, which FFmpeg parses after the graph.
+    option = (
         posix.replace("\\", "\\\\")
         .replace(":", r"\:")
         .replace("'", r"\'")
@@ -77,7 +77,9 @@ def escape_ffmpeg_filter_path(path: Path | str) -> str:
         .replace(",", r"\,")
         .replace(";", r"\;")
     )
-    return escaped
+    # Inside the graph's single quotes a backslash is literal. Close the quote,
+    # emit an escaped apostrophe, then reopen it, preserving the option escape.
+    return option.replace("'", r"'\''")
 
 
 def format_concat_entry(path: Path | str) -> str:
