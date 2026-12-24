@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -25,31 +26,26 @@ def resolve_transcript_path(
     source_name: str,
     audio_track: int | None = None,
 ) -> Path | None:
-    """Resolve the transcript JSON for a source, fixing multi-track lookup mismatches.
-
-    Resolution order:
-    1. If `audio_track` is explicitly provided, look up that exact track first.
-    2. Look up `<source_name>.json` (default track 0).
-    3. If not found, check for `<source_name>.track*.json` (if present, pick the
-       lowest track index or unique match).
-    """
+    """Match an explicit track exactly. Only unqualified lookups may auto-select a track."""
     transcripts_dir = edit_dir / "transcripts"
     if not transcripts_dir.is_dir():
         return None
 
     if audio_track is not None:
         exact = transcript_path(edit_dir, source_name, audio_track)
-        if exact.is_file():
-            return exact
+        return exact if exact.is_file() else None
 
     default_path = transcripts_dir / f"{source_name}.json"
     if default_path.is_file():
         return default_path
 
-    track_matches = sorted(transcripts_dir.glob(f"{source_name}.track*.json"))
-    if track_matches:
-        return track_matches[0]
-    return None
+    pattern = re.compile(rf"{re.escape(source_name)}\.track([0-9]+)\.json")
+    matches = (
+        (int(match[1]), path)
+        for path in transcripts_dir.iterdir()
+        if (match := pattern.fullmatch(path.name)) and path.is_file()
+    )
+    return min(matches, default=(0, None))[1]
 
 
 def make_transcript_payload(

@@ -677,6 +677,9 @@ def render_edl(
             subs_path, has_cjk = build_master_srt(
                 edl, edit_dir, subs_path, style=eff_sub_style, uppercase=eff_upper
             )
+            if subs_path.stat().st_size == 0:
+                # An empty generated SRT has no stream for the subtitles filter.
+                subs_path = None
         elif edl.get("subtitles"):
             subs_path = resolve_subtitles_path(edl["subtitles"], edit_dir)
             has_cjk = contains_cjk(subs_path.read_text(encoding="utf-8", errors="ignore")[:2000])

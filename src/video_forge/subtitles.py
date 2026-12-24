@@ -180,7 +180,8 @@ def build_master_srt(
     """
     entries: list[tuple[float, float, str]] = []
     seg_offset = 0.0
-    default_track = edl.get("audio_track")
+    # Keep the EDL default in sync with extract_all_segments.
+    default_track = int(edl.get("audio_track", 0))
     detected_cjk = False
 
     for r in edl["ranges"]:
@@ -188,7 +189,7 @@ def build_master_srt(
         seg_start = float(r["start"])
         seg_end = float(r["end"])
         seg_duration = seg_end - seg_start
-        seg_track = r.get("audio_track", default_track)
+        seg_track = int(r.get("audio_track", default_track))
 
         tr_path = resolve_transcript_path(edit_dir, src_name, audio_track=seg_track)
         if tr_path is None:
@@ -197,6 +198,10 @@ def build_master_srt(
             continue
 
         transcript = json.loads(tr_path.read_text(encoding="utf-8"))
+        if transcript.get("audio_track", seg_track) != seg_track:
+            print(f"  warning: {tr_path.name} does not match track {seg_track}, skipping captions")
+            seg_offset += seg_duration
+            continue
         words_in_seg = _words_in_range(transcript, seg_start, seg_end)
         if not words_in_seg:
             seg_offset += seg_duration

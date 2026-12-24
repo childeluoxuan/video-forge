@@ -100,6 +100,22 @@ def test_full_e2e_render_and_eval(sample_media_dir: Path, tmp_path: Path) -> Non
     assert (edit_dir / "verify" / "eval" / "eval_report.json").is_file()
 
 
+def test_render_without_matching_captions(sample_media_dir: Path, tmp_path: Path) -> None:
+    tr_dir = tmp_path / "transcripts"
+    tr_dir.mkdir()
+    data = {"audio_track": 1, "words": [{"text": "wrong", "start": 0.1, "end": 0.5}]}
+    (tr_dir / "clip_obs.track1.json").write_text(json.dumps(data), encoding="utf-8")
+    edl = {
+        "sources": {"clip_obs": str(sample_media_dir / "clip_obs.mp4")},
+        "ranges": [{"source": "clip_obs", "start": 0, "end": 0.7}],
+    }
+    path = tmp_path / "edl.json"
+    path.write_text(json.dumps(edl), encoding="utf-8")
+    out = render_edl(path, tmp_path / "result.mp4", draft=True, build_subtitles=True, no_loudnorm=True)
+    assert (tmp_path / "master.srt").read_bytes() == b""
+    assert probe_video(out).duration > 0.5
+
+
 def test_cli_doctor_and_probe(sample_media_dir: Path, capsys) -> None:
     cli_main(["doctor"])
     out = capsys.readouterr().out

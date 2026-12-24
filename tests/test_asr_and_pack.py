@@ -37,6 +37,8 @@ def test_srt_import_cjk_and_pack(sample_media_dir: Path, tmp_path: Path) -> None
 
     # Multi-track transcript lookup should resolve track1 automatically even if track is omitted
     assert resolve_transcript_path(edit_dir, "clip_a", audio_track=1) == out_json
+    assert resolve_transcript_path(edit_dir, "clip_a", audio_track=0) is None
+    assert resolve_transcript_path(edit_dir, "clip_a", audio_track=2) is None
     assert resolve_transcript_path(edit_dir, "clip_a") == out_json
 
     packed = pack_transcripts(edit_dir, silence_threshold=0.5)
