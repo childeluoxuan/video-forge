@@ -13,7 +13,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 from video_forge.platform_utils import contains_cjk, find_font_path
-from video_forge.schema import load_edl, resolve_transcript_path
+from video_forge.schema import load_edl, resolve_transcript_path, transcript_keys
 
 BG = (18, 18, 22)
 PANEL = (28, 28, 34)
@@ -171,7 +171,9 @@ def render_timeline(
         raise ValueError(f"end ({end}) must be > start ({start})")
 
     if transcript is None:
-        transcript = resolve_transcript_path(video.parent / "edit", video.stem)
+        edit_dir = video.parent / "edit"
+        key = transcript_keys(edit_dir, [video])[video]
+        transcript = resolve_transcript_path(edit_dir, key)
 
     words = words_in_range(transcript, start, end)
     has_cjk = contains_cjk("".join((w.get("text") or "") for w in words[:40]))

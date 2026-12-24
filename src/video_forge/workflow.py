@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from video_forge.platform_utils import probe_video
-from video_forge.transcribe import find_videos
+from video_forge.schema import find_videos, transcript_keys
 
 EN_FILLERS = {"um", "umm", "uh", "uhh", "uhm", "er", "erm", "ah", "ahh", "hmm"}
 CJK_FILLERS = {"嗯", "啊", "呃", "额", "那个", "就是说", "然后呢"}
@@ -25,6 +25,7 @@ def init_project(videos_dir: Path, edit_dir: Path | None = None) -> dict[str, An
     edit.mkdir(parents=True, exist_ok=True)
 
     videos = find_videos(videos_dir)
+    keys = transcript_keys(edit, videos)
     items: list[dict[str, Any]] = []
     resolutions: set[str] = set()
     fps_set: set[str] = set()
@@ -36,6 +37,7 @@ def init_project(videos_dir: Path, edit_dir: Path | None = None) -> dict[str, An
         info = probe_video(v)
         d = info.to_dict()
         d["stem"] = v.stem
+        d["transcript_key"] = keys[v]
         items.append(d)
         total_dur += info.duration
         resolutions.add(f"{info.displayed_width}x{info.displayed_height}")

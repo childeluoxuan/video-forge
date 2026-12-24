@@ -5,7 +5,7 @@
 ## 1. Prerequisites
 
 - **Python 3.10+** (recommended via [`uv`](https://docs.astral.sh/uv/))
-- **FFmpeg & FFprobe** on `PATH`
+- **FFmpeg & FFprobe** on `PATH`. Burning subtitles requires the FFmpeg `subtitles` filter (libass).
 
 ### Install FFmpeg
 
@@ -15,8 +15,12 @@
   ```
 - **macOS (Homebrew)**:
   ```bash
-  brew install ffmpeg
+  brew install ffmpeg-full
+  export PATH="$(brew --prefix ffmpeg-full)/bin:$PATH"
   ```
+  Homebrew's default `ffmpeg` lacks libass. The full build is keg-only, so add the
+  `export` line to your shell profile (e.g. `~/.zshrc` for zsh) for future sessions.
+  Verify that `ffmpeg -hide_banner -filters | grep ' subtitles '` lists the filter.
 - **Ubuntu / Debian**:
   ```bash
   sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-cjk

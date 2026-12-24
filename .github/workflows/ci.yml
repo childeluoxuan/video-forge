@@ -25,11 +25,24 @@ jobs:
 
       - name: Install FFmpeg (macOS)
         if: runner.os == 'macOS'
-        run: brew install ffmpeg
+        run: |
+          # The default formula lacks libass. ffmpeg-full is keg-only.
+          brew install ffmpeg-full
+          echo "$(brew --prefix ffmpeg-full)/bin" >> "$GITHUB_PATH"
 
       - name: Install FFmpeg (Windows)
         if: runner.os == 'Windows'
         run: choco install ffmpeg -y
+
+      - name: Verify FFmpeg subtitle support
+        shell: bash
+        run: |
+          command -v ffmpeg
+          command -v ffprobe
+          if ! ffmpeg -hide_banner -filters | grep -E '[[:space:]]subtitles[[:space:]]+V->V'; then
+            echo "::error::Subtitle rendering requires FFmpeg with libass. See INSTALL.md."
+            exit 1
+          fi
 
       - name: Install uv
         uses: astral-sh/setup-uv@v4

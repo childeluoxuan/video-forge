@@ -67,6 +67,12 @@ vf render ./raw_footage/edit/edl.json -o ./raw_footage/edit/final.mp4 --build-su
 vf eval ./raw_footage/edit/final.mp4 --edl ./raw_footage/edit/edl.json
 ```
 
+## Transcript matching
+
+Generated captions follow the range's `audio_track`, then the EDL setting, defaulting to track 0. If the matching transcript is missing, the renderer warns and leaves that range uncaptioned.
+
+For `clip.mov` and `clip.mp4` in one folder, use `clip.mov.srt` and `clip.mp4.srt` for separate captions. The importer prefers these over `clip.srt`. Their caches are `clip.mov.json` and `clip.mp4.json` (append `.trackN` before `.json` for other tracks). Run `vf transcribe` again for previously ambiguous files. New caches record their source, so use separate edit directories for identical filenames in different folders.
+
 ## Development & Testing
 
 ```bash

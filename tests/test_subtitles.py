@@ -80,3 +80,21 @@ def test_build_master_srt_multi_track_and_offsets(tmp_path: Path) -> None:
     assert "第二段" in content
     # Second segment starts at output 1.200s
     assert "00:00:01,200 -->" in content
+
+
+def test_missing_or_mislabeled_track_skips_only_its_own_segment(tmp_path: Path) -> None:
+    tr_dir = tmp_path / "transcripts"
+    tr_dir.mkdir()
+    data = {"audio_track": 0, "words": [{"text": "hello", "start": 0.1, "end": 0.7}]}
+    for name in ("obs.json", "obs.track2.json"):
+        (tr_dir / name).write_text(json.dumps(data), encoding="utf-8")
+    segment = {"source": "obs", "start": 0, "end": 1}
+    edl = {
+        "audio_track": 1,
+        "sources": {"obs": "../obs.mp4"},
+        "ranges": [segment, dict(segment, audio_track=2), dict(segment, audio_track=0)],
+    }
+    output, _ = build_master_srt(edl, tmp_path, tmp_path / "master.srt")
+    content = output.read_text(encoding="utf-8")
+    assert content.count("HELLO") == 1
+    assert "00:00:02,100 --> 00:00:02,700" in content

@@ -9,7 +9,7 @@ from typing import Any
 
 from video_forge.pack import join_tokens
 from video_forge.platform_utils import contains_cjk, default_subtitle_font_name
-from video_forge.schema import resolve_transcript_path
+from video_forge.schema import resolve_transcript_path, source_reference, transcript_keys
 
 PUNCT_BREAK = set(".,!?;:，。！？；：、")
 TRAILING_STRIP = ",;:，；：、"
@@ -180,7 +180,10 @@ def build_master_srt(
     """
     entries: list[tuple[float, float, str]] = []
     seg_offset = 0.0
-    default_track = edl.get("audio_track")
+    # Keep the EDL default in sync with extract_all_segments.
+    default_track = int(edl.get("audio_track", 0))
+    sources = {name: (edit_dir / path).resolve() for name, path in edl.get("sources", {}).items()}
+    keys = transcript_keys(edit_dir, list(sources.values()))
     detected_cjk = False
 
     for r in edl["ranges"]:
@@ -188,15 +191,29 @@ def build_master_srt(
         seg_start = float(r["start"])
         seg_end = float(r["end"])
         seg_duration = seg_end - seg_start
-        seg_track = r.get("audio_track", default_track)
+        seg_track = int(r.get("audio_track", default_track))
 
-        tr_path = resolve_transcript_path(edit_dir, src_name, audio_track=seg_track)
+        video = sources.get(src_name)
+        key = keys[video] if video else src_name
+        tr_path = resolve_transcript_path(edit_dir, key, audio_track=seg_track)
+        if tr_path is None and video and key == video.stem and key != src_name:
+            # Older projects may store transcripts under an EDL alias.
+            tr_path = resolve_transcript_path(edit_dir, src_name, audio_track=seg_track)
         if tr_path is None:
             print(f"  warning: no transcript found for '{src_name}' (track={seg_track}), skipping captions")
             seg_offset += seg_duration
             continue
 
         transcript = json.loads(tr_path.read_text(encoding="utf-8"))
+        owner = transcript.get("source_video")
+        if video and owner and owner != source_reference(edit_dir, video):
+            print(f"  warning: {tr_path.name} belongs to {owner}, skipping captions for '{src_name}'")
+            seg_offset += seg_duration
+            continue
+        if transcript.get("audio_track", seg_track) != seg_track:
+            print(f"  warning: {tr_path.name} does not match track {seg_track}, skipping captions")
+            seg_offset += seg_duration
+            continue
         words_in_seg = _words_in_range(transcript, seg_start, seg_end)
         if not words_in_seg:
             seg_offset += seg_duration

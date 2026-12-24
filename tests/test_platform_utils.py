@@ -20,8 +20,7 @@ def test_escape_ffmpeg_filter_path_escapes_colons_and_quotes(tmp_path: Path) -> 
     p = tmp_path / "my'sub,file.srt"
     p.write_text("1\n00:00:00,000 --> 00:00:01,000\nhi\n", encoding="utf-8")
     escaped = escape_ffmpeg_filter_path(p)
-    assert "\\" not in escaped.replace(r"\:", "").replace(r"\'", "").replace(r"\,", "")
-    assert r"\'" in escaped
+    assert r"my\'\''sub\,file.srt" in escaped
     assert r"\," in escaped
     # On Windows, drive colon like C: becomes C\:
     if len(p.resolve().drive) == 2:

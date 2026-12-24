@@ -10,17 +10,22 @@ from pathlib import Path
 
 from video_forge.asr import ASRProvider, get_provider
 from video_forge.asr.base import count_audio_tracks, extract_audio_wav, peak_dbfs
-from video_forge.schema import transcript_path
-
-VIDEO_EXTS = {".mp4", ".mov", ".mkv", ".avi", ".m4v", ".webm"}
+from video_forge.schema import find_videos, source_reference, transcript_keys, transcript_path
 
 
-def find_videos(videos_dir: Path) -> list[Path]:
-    """Return sorted video files directly inside `videos_dir`."""
-    return sorted(
-        p for p in videos_dir.iterdir()
-        if p.is_file() and p.suffix.lower() in VIDEO_EXTS
-    )
+def _cache_hit(path: Path, video: Path, edit_dir: Path, force: bool) -> bool:
+    if not path.is_file():
+        return False
+    # A custom --edit-dir may be shared by separate source directories.
+    try:
+        owner = json.loads(path.read_text(encoding="utf-8")).get("source_video")
+    except json.JSONDecodeError:
+        if force:
+            return False
+        raise
+    if owner and owner != source_reference(edit_dir, video):
+        raise ValueError(f"{path.name} belongs to {owner}. Rename {video.name} or use a separate --edit-dir.")
+    return not force
 
 
 def transcribe_one(
@@ -37,17 +42,19 @@ def transcribe_one(
     audio_track: int = 0,
     force: bool = False,
     verbose: bool = True,
+    _cache_key: str | None = None,
 ) -> Path:
-    """Transcribe a single video into `<edit_dir>/transcripts/<stem>[.trackN].json`."""
+    """Transcribe one source, reusing only its own per-track cache."""
     video = video.resolve()
     if not video.is_file():
         raise FileNotFoundError(f"Video not found: {video}")
 
     transcripts_dir = edit_dir / "transcripts"
     transcripts_dir.mkdir(parents=True, exist_ok=True)
-    out_path = transcript_path(edit_dir, video.stem, audio_track)
+    key = _cache_key or transcript_keys(edit_dir, [video])[video]
+    out_path = transcript_path(edit_dir, key, audio_track)
 
-    if out_path.is_file() and not force:
+    if _cache_hit(out_path, video, edit_dir, force):
         if verbose:
             print(f"cached: {out_path.name}")
         return out_path
@@ -115,6 +122,7 @@ def transcribe_one(
                 source_video=video,
             )
 
+    payload["source_video"] = source_reference(edit_dir, video)
     out_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
     dt = time.time() - t0
     if verbose:
@@ -146,11 +154,13 @@ def transcribe_batch(
     if not videos:
         raise FileNotFoundError(f"No video files found in {videos_dir}")
 
-    cached = [v for v in videos if not force and transcript_path(edit_dir, v.stem, audio_track).is_file()]
+    keys = transcript_keys(edit_dir, videos)
+    paths = {v: transcript_path(edit_dir, keys[v], audio_track) for v in videos}
+    cached = {v: path for v, path in paths.items() if _cache_hit(path, v, edit_dir, force)}
     pending = [v for v in videos if v not in cached]
     print(f"found {len(videos)} videos ({len(cached)} cached, {len(pending)} to transcribe)")
     if not pending:
-        return [transcript_path(edit_dir, v.stem, audio_track) for v in videos]
+        return list(cached.values())
 
     asr = get_provider(provider_name, model=model, base_url=base_url)
     # Local faster-whisper shares GPU/CPU threads; avoid multi-worker thrashing.
@@ -159,7 +169,7 @@ def transcribe_batch(
 
     t0 = time.time()
     errors: list[tuple[Path, str]] = []
-    results: list[Path] = [transcript_path(edit_dir, v.stem, audio_track) for v in cached]
+    results = list(cached.values())
 
     with ThreadPoolExecutor(max_workers=effective_workers) as pool:
         futures = {
@@ -173,6 +183,7 @@ def transcribe_batch(
                 audio_track=audio_track,
                 force=force,
                 verbose=False,
+                _cache_key=keys[v],
             ): v
             for v in pending
         }
@@ -181,10 +192,10 @@ def transcribe_batch(
             try:
                 out = fut.result()
                 results.append(out)
-                print(f"  + {v.stem} -> {out.name}")
+                print(f"  + {v.name} -> {out.name}")
             except Exception as exc:
                 errors.append((v, str(exc)))
-                print(f"  x {v.stem} FAILED: {exc}")
+                print(f"  x {v.name} FAILED: {exc}")
 
     print(f"done in {time.time() - t0:.1f}s")
     if errors:

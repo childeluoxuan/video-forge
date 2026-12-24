@@ -51,6 +51,12 @@ vf render .\raw_videos\edit\edl.json -o .\raw_videos\edit\final.mp4 --build-subt
 vf eval .\raw_videos\edit\final.mp4 --edl .\raw_videos\edit\edl.json
 ```
 
+## 字幕与素材匹配
+
+生成字幕时优先使用片段指定的 `audio_track`，其次使用 EDL 全局设置，默认使用第 0 轨。找不到对应转写时会提示并跳过该片段的字幕，后续字幕时间不变。
+
+同目录下的 `clip.mov` 和 `clip.mp4` 分别使用 `clip.mov.json` 和 `clip.mp4.json` 缓存，其他音轨会在 `.json` 前加上 `.trackN`。导入字幕时优先读取 `clip.mov.srt` 和 `clip.mp4.srt`，找不到时才读取共用的 `clip.srt`。曾共用缓存的素材需重新运行 `vf transcribe`。不同目录的文件如果连扩展名也相同，请分别指定 `--edit-dir`。
+
 ## 开源协议
 
 MIT License — 详见 [LICENSE](./LICENSE) 与 [NOTICE.md](./NOTICE.md)。
