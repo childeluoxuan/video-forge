@@ -77,11 +77,13 @@ class SrtImportProvider(ASRProvider):
     ) -> dict[str, Any]:
         target = self.srt_path
         if target is None and source_video is not None:
-            for ext in (".srt", ".vtt"):
-                cand = source_video.with_suffix(ext)
-                if cand.is_file():
-                    target = cand
-                    break
+            # Prefer clip.mov.srt / clip.mp4.srt before a shared clip.srt.
+            candidates = (
+                source_video.with_name(name + ext)
+                for name in (source_video.name, source_video.stem)
+                for ext in (".srt", ".vtt")
+            )
+            target = next((path for path in candidates if path.is_file()), None)
         if target is None or not target.is_file():
             raise RuntimeError(
                 "No SRT/VTT file found for srt provider. Pass --srt <path> or place "

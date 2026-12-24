@@ -3,12 +3,56 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
 TRANSCRIPT_SCHEMA_VERSION = 1
 EDL_SCHEMA_VERSION = 1
+VIDEO_EXTS = {".mp4", ".mov", ".mkv", ".avi", ".m4v", ".webm"}
+
+
+def find_videos(videos_dir: Path) -> list[Path]:
+    """Return sorted video files directly inside the source directory."""
+    return sorted(p for p in videos_dir.iterdir() if p.suffix.lower() in VIDEO_EXTS and p.is_file())
+
+
+def source_reference(edit_dir: Path, video: Path) -> str:
+    """Identify new caches relative to the project so moving it preserves ownership."""
+    try:
+        return Path(os.path.relpath(video.resolve(), edit_dir.resolve())).as_posix()
+    except ValueError:  # Separate Windows drives have no relative path.
+        return video.resolve().as_posix()
+
+
+def transcript_keys(edit_dir: Path, videos: list[Path]) -> dict[Path, str]:
+    """Use the full filename for ambiguous stems, including single-file invocations."""
+    # Include siblings even if an EDL uses only one of two same-stem videos.
+    siblings = set(videos)
+    for parent in {v.parent for v in videos}:
+        if parent.is_dir():
+            siblings.update(find_videos(parent))
+    counts = Counter((v.parent, v.stem.casefold()) for v in siblings)
+
+    # Keep using a qualified cache after a sibling is removed. Reserve names
+    # like clip.mp4 and clip.track1 for the cache naming scheme itself.
+    cached = {
+        re.sub(r"\.track[0-9]+$", "", path.stem).casefold()
+        for path in (edit_dir / "transcripts").glob("*.json")
+    }
+    keys = {}
+    for video in videos:
+        stem = video.stem.casefold()
+        qualify = (
+            counts[video.parent, stem] > 1
+            or video.name.casefold() in cached
+            or Path(stem).suffix in VIDEO_EXTS
+            or re.search(r"\.track[0-9]+$", stem)
+        )
+        keys[video] = video.name if qualify else video.stem
+    return keys
 
 
 def transcript_path(edit_dir: Path, video_stem: str, audio_track: int = 0) -> Path:

@@ -5,10 +5,13 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from video_forge.asr.base import extract_audio_wav, peak_dbfs
 from video_forge.pack import join_tokens, pack_transcripts
 from video_forge.schema import resolve_transcript_path
-from video_forge.transcribe import transcribe_one
+from video_forge.subtitles import build_master_srt
+from video_forge.transcribe import transcribe_batch, transcribe_one
 
 
 def test_srt_import_cjk_and_pack(sample_media_dir: Path, tmp_path: Path) -> None:
@@ -45,6 +48,68 @@ def test_srt_import_cjk_and_pack(sample_media_dir: Path, tmp_path: Path) -> None
     text = packed.read_text(encoding="utf-8")
     assert "大家好，欢迎使用 video-forge！" in text
     assert "这是一个跨平台剪辑工具。" in text
+
+
+def test_same_stem_batch_cache_and_edl_aliases(tmp_path: Path) -> None:
+    edit = tmp_path / "edit"
+    tr_dir = edit / "transcripts"
+    tr_dir.mkdir(parents=True)
+    legacy = tr_dir / "clip.track1.json"
+    legacy.write_text("{}", encoding="utf-8")
+    cue = "1\n00:00:00,100 --> 00:00:00,600\n"
+    (tmp_path / "clip.srt").write_text(cue + "shared\n", encoding="utf-8")
+    for name, text in [("clip.mov", "first"), ("clip.mp4", "second")]:
+        (tmp_path / name).touch()
+        (tmp_path / f"{name}.srt").write_text(cue + text + "\n", encoding="utf-8")
+
+    outputs = transcribe_batch(tmp_path, edit, provider_name="srt", audio_track=1, workers=2)
+    assert [p.name for p in outputs] == ["clip.mov.track1.json", "clip.mp4.track1.json"]
+    assert legacy.read_text(encoding="utf-8") == "{}"
+    # Cache hits must work without an ASR provider for both entry points.
+    assert transcribe_batch(tmp_path, edit, provider_name="unused", audio_track=1) == outputs
+    assert transcribe_one(tmp_path / "clip.mp4", edit, provider_name="unused", audio_track=1) == outputs[1]
+
+    edl = {
+        "audio_track": 1,
+        "sources": {"a": "../clip.mp4", "b": "../clip.mov"},
+        "ranges": [{"source": key, "start": 0, "end": 1} for key in ("a", "b")],
+    }
+    output, _ = build_master_srt(edl, edit, edit / "master.srt")
+    content = output.read_text(encoding="utf-8")
+    assert content.index("SECOND") < content.index("FIRST")
+    assert "SHARED" not in content
+
+    (tmp_path / "clip.mov").unlink()
+    assert transcribe_one(tmp_path / "clip.mp4", edit, provider_name="unused", audio_track=1) == outputs[1]
+
+
+def test_single_file_and_partial_batch_use_same_keys(tmp_path: Path) -> None:
+    edit = tmp_path / "edit"
+    for name in ("clip.mp4", "clip.mov", "other.mp4"):
+        (tmp_path / name).touch()
+    cue = "1\n00:00:00,100 --> 00:00:00,600\nshared\n"
+    for name in ("clip.srt", "other.srt"):
+        (tmp_path / name).write_text(cue, encoding="utf-8")
+    first = transcribe_one(tmp_path / "clip.mp4", edit, provider_name="srt")
+    assert first.name == "clip.mp4.json"
+    for force in (False, True):
+        results = transcribe_batch(tmp_path, edit, provider_name="srt", force=force)
+        assert {p.name for p in results} == {"clip.mp4.json", "clip.mov.json", "other.json"}
+
+
+def test_shared_edit_dir_never_reuses_another_folders_source(tmp_path: Path) -> None:
+    edit = tmp_path / "edit"
+    for folder in ("a", "b"):
+        parent = tmp_path / folder
+        parent.mkdir()
+        (parent / "clip.mov").touch()
+        (parent / "clip.srt").write_text("1\n00:00:00,100 --> 00:00:00,500\nhello\n", encoding="utf-8")
+    cached = transcribe_one(tmp_path / "a/clip.mov", edit, provider_name="srt")
+    original = cached.read_bytes()
+    for force in (False, True):
+        with pytest.raises(ValueError, match="separate --edit-dir"):
+            transcribe_batch(tmp_path / "b", edit, provider_name="srt", force=force)
+    assert cached.read_bytes() == original
 
 
 def test_join_tokens_cjk_and_mixed() -> None:

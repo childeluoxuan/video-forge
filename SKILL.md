@@ -25,7 +25,7 @@ description: Edit any video by conversation across Windows, macOS, and Linux. Pl
 6. **Never cut mid-word.** Snap every cut edge to a word boundary from the transcript.
 7. **Pad every cut edge (30–200ms)** to absorb ASR timestamp jitter.
 8. **Word-level transcripts only.** Never feed coarse paragraph-only transcripts without word alignment.
-9. **Cache transcripts per source & audio track.** Never re-transcribe unchanged footage unless `--force` is requested.
+9. **Cache transcripts per source & audio track.** Never re-transcribe unchanged footage unless `--force` is requested. Use the full filename for same-stem clips in one folder (e.g. `clip.mov.json` and `clip.mp4.json`). Prefer per-file sidecars such as `clip.mov.srt`. Generated captions follow the range or EDL audio track (default 0). Missing matches leave that range uncaptioned.
 10. **Parallel sub-agents for multiple animations.** Spawn one sub-agent per animation slot (`edit/animations/slot_<id>/`).
 11. **Confirm strategy before executing.** Present a 4–8 sentence plan and wait for user approval.
 12. **Keep all session outputs inside `<videos_dir>/edit/`.** Never mutate raw footage or write session files inside the `video-forge` repo.
@@ -39,7 +39,7 @@ description: Edit any video by conversation across Windows, macOS, and Linux. Pl
     ├── project.md                       # persistent session memory
     ├── takes_packed.md                  # phrase-level LLM reading view
     ├── edl.json                         # declarative cut + grade + overlay + subtitle plan
-    ├── transcripts/<stem>[.trackN].json # cached standardized word-level ASR
+    ├── transcripts/<key>[.trackN].json  # use transcript_key from inventory.json
     ├── animations/slot_<id>/            # isolated animation slot source + render.mp4
     ├── clips_graded/                    # per-segment extracts (also clips_preview / clips_draft)
     ├── master.srt                       # output-timeline subtitles
